@@ -27,7 +27,7 @@ from .tg_notifier import send_telegram_message
 from .telegram_log_handler import TelegramHandler
 
 # The new rate limit manager for the X poster
-from .rate_limit_manager import is_rate_limited, update_rate_limit_state_from_headers
+# from .rate_limit_manager import is_rate_limited, update_rate_limit_state_from_headers
 
 
 # --- Obsolete imports have been removed ---

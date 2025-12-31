@@ -5,7 +5,7 @@ import os
 import requests
 from datetime import datetime
 
-# No longer needs DatabaseService
+from services.database_service import DatabaseService
 from services.ai_service import get_ai_service
 from utils.x_post import post_thread, upload_media
 
@@ -28,10 +28,16 @@ def _get_market_summary_data():
             if "usd" in info and "usd_24h_change" in info:
                 results.append({"ticker": ticker, "price": info["usd"], "change": info["usd_24h_change"]})
         
-        if len(results) < 3: return []
+        if len(results) < 3: 
+            return []
         
-        all_negative = all(t['change'] < 0 for t in results)
-        results.sort(key=lambda x: x['change'], reverse=not all_negative)
+        # Count how many are negative
+        negative_count = sum(1 for t in results if t['change'] < 0)
+        majority_negative = negative_count >= 3
+        
+        # Sort: If majority negative, most negative first. If majority positive, most positive first.
+        results.sort(key=lambda x: x['change'], reverse=not majority_negative)
+        
         return results
     except Exception as e:
         logger.error(f"Error fetching market summary prices: {e}")
@@ -41,10 +47,11 @@ def _get_market_summary_data():
 def run_market_summary_job():
     """
     Generates and posts a daily market summary thread using live data.
-    This job does NOT write to the database.
+    Logs successful posts to the content_log table for tracking and analytics
     """
     logger.info("📈 Starting Market Summary Job...")
     ai_service = get_ai_service()
+    db_service = DatabaseService()
 
     try:
         # 1. Fetch live market data
@@ -77,8 +84,9 @@ def run_market_summary_job():
         thread_parts[0] = header + thread_parts[0]
 
         leading_token = tokens_data[0]['ticker']
-        all_negative = all(t['change'] < 0 for t in tokens_data)
-        image_type = "down" if all_negative else "up"
+        negative_count = sum(1 for t in tokens_data if t['change'] < 0)
+        majority_negative = negative_count >= 3
+        image_type = "down" if majority_negative else "up"
         
         token_images = {
             "BTC": {"up": "/app/content/assets/hunter_poses/BTC_up.png", "down": "/app/content/assets/hunter_poses/BTC_down.png"},

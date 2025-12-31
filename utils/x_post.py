@@ -18,7 +18,6 @@ from .config import (
     TWITTER_ACCESS_TOKEN_SECRET,
     BOT_USER_ID,
 )
-from .rate_limit_manager import is_rate_limited, update_rate_limit_state_from_headers, decrement_rate_limit_counter
 
 # This module now inherits its logging configuration from scheduler.py
 logger = logging.getLogger(__name__)
@@ -75,23 +74,16 @@ def upload_media(image_path):
 # ─── Posting Functions (All refactored to return a dictionary) ───────────
 
 def post_tweet(text: str, category: str = 'original'):
-    if is_rate_limited(): # This check is still correct
-        logging.warning('🚫 Daily tweet limit reached — skipping standalone tweet.')
-        return {"final_tweet_id": None, "error": "Daily limit reached"}
+    """Posts a standalone tweet - rate limiting handled by scheduler"""
     try:
         resp = timed_create_tweet(text=text)
-        
-        # <<< CHANGED: Use the new decrement function on success
-        decrement_rate_limit_counter()
         
         tweet_id = resp.data['id']
         logger.info(f"✅ Posted tweet: https://x.com/{BOT_USER_ID}/status/{tweet_id}")
         return {"final_tweet_id": tweet_id, "error": None}
         
     except tweepy.errors.TooManyRequests as e:
-        # This part is correct, it uses the headers from the error response
         logging.warning("Rate limit hit while posting tweet.")
-        if e.response: update_rate_limit_state_from_headers(e.response.headers)
         return {"final_tweet_id": None, "error": "Rate limit hit"}
 
     except Exception as e:
@@ -99,17 +91,13 @@ def post_tweet(text: str, category: str = 'original'):
         return {"final_tweet_id": None, "error": str(e)}
 
 def post_tweet_with_media(text: str, image_path: str, category: str = 'original'):
-    """Posts a tweet with a single image."""
-    if is_rate_limited():
-        logging.warning('🚫 Daily tweet limit reached — skipping tweet with media.')
-        return {"final_tweet_id": None, "error": "Daily limit reached"}
+    """Posts a tweet with a single image - rate limiting handled by scheduler"""
     try:
         media_id = upload_media(image_path)
         if not media_id:
             raise Exception("Media upload failed.")
             
         resp = timed_create_tweet(text=text, media_ids=[media_id])
-        update_rate_limit_state_from_headers(resp.headers)
         
         tweet_id = resp.data['id']
         url = f"https://x.com/{BOT_USER_ID}/status/{tweet_id}"
@@ -119,21 +107,17 @@ def post_tweet_with_media(text: str, image_path: str, category: str = 'original'
 
     except tweepy.errors.TooManyRequests as e:
         logging.warning("Rate limit hit while posting tweet with media.")
-        if e.response: update_rate_limit_state_from_headers(e.response.headers)
         return {"final_tweet_id": None, "error": "Rate limit hit"}
+        
     except Exception as e:
         logger.error(f"❌ Error posting tweet with media: {e}", exc_info=True)
         return {"final_tweet_id": None, "error": str(e)}
 
 def post_quote_tweet(text: str, tweet_url: str, category: str = 'quote'):
-    """Posts a quote tweet."""
-    if is_rate_limited():
-        logging.warning('🚫 Daily tweet limit reached — skipping quote tweet.')
-        return {"final_tweet_id": None, "error": "Daily limit reached"}
+    """Posts a quote tweet - rate limiting handled by scheduler"""
     try:
         quote_id = tweet_url.rstrip('/').split('/')[-1]
         resp = client.create_tweet(text=text, quote_tweet_id=quote_id)
-        update_rate_limit_state_from_headers(resp.headers)
         
         tweet_id = resp.data['id']
         url = f"https://x.com/{BOT_USER_ID}/status/{tweet_id}"
@@ -143,17 +127,14 @@ def post_quote_tweet(text: str, tweet_url: str, category: str = 'quote'):
         
     except tweepy.errors.TooManyRequests as e:
         logging.warning("Rate limit hit while posting quote tweet.")
-        if e.response: update_rate_limit_state_from_headers(e.response.headers)
         return {"final_tweet_id": None, "error": "Rate limit hit"}
+
     except Exception as e:
         logger.error(f"❌ Error posting quote tweet: {e}", exc_info=True)
         return {"final_tweet_id": None, "error": str(e)}
 
 def post_thread(thread_parts: list[str], category: str = 'thread', media_id_first=None, retry=False):
-    """Posts a sequence of tweets as a thread."""
-    if is_rate_limited():
-        logging.warning('🚫 Daily tweet limit reached — skipping thread.')
-        return {"posted": 0, "total": len(thread_parts), "final_tweet_id": None, "error": "Daily limit reached"}
+    """Posts a sequence of tweets as a thread - rate limiting handled by scheduler"""
     
     if not thread_parts:
         logging.warning('⚠️ No thread parts provided; skipping thread.')
@@ -168,33 +149,24 @@ def post_thread(thread_parts: list[str], category: str = 'thread', media_id_firs
         # First tweet
         first_part = thread_parts[0]
         resp = timed_create_tweet(text=first_part, media_ids=[media_id_first] if media_id_first else None)
-        decrement_rate_limit_counter()
         in_reply_to = resp.data['id']
         posted_count = 1
         
         # Replies
         for part in thread_parts[1:]:
-            if is_rate_limited():
-                logging.warning("🚫 Daily limit reached mid-thread. Stopping.")
-                break
-            
-            time.sleep(5) # Small delay between thread parts
+            time.sleep(5)  # Small delay between thread parts
             resp = timed_create_tweet(text=part, in_reply_to_tweet_id=in_reply_to)
-            decrement_rate_limit_counter()
             in_reply_to = resp.data['id']
             posted_count += 1
 
     except tweepy.errors.TooManyRequests as e:
-        # This block handles only the rate limit error
-        logging.warning(f"Hit rate limit mid-thread after posting {posted_count} parts.")
-        if e.response: 
-            update_rate_limit_state_from_headers(e.response.headers)
+        # This block handles only the actual API rate limit error
+        logging.warning(f"Hit API rate limit mid-thread after posting {posted_count} parts.")
     
     except Exception as e:
-        # This block is now separate and handles all other potential errors
+        # This block handles all other potential errors
         logging.error(f"❌ Thread posting failed after {posted_count} parts: {e}", exc_info=True)
     
-    # The 'return' statement comes after all the except blocks
     return {
         "posted": posted_count,
         "total": len(thread_parts),
