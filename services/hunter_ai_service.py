@@ -33,7 +33,7 @@ class HunterAIService:
         try:
             content = self.ai_service.generate_text(
                 prompt=prompt,
-                max_tokens=200,
+                max_tokens=500,  # Increased for Gemini 2.5 thinking overhead
                 system_instruction="You are Hunter, a sharp crypto analyst dog. Be brief and clever.",
                 safety_settings=HUNTER_AGENT_SAFETY_SETTINGS
             )
@@ -86,7 +86,7 @@ class HunterAIService:
         except Exception as e:
             raise Exception(f"Error generating Hunter content: {e}")
 
-    def generate_thread(self, prompt: str, parts: int = 3, max_tokens: int = 1500, 
+    def generate_thread(self, prompt: str, parts: int = 3, max_tokens: int = 1800,
                        system_instruction: str = None, delimiter: str = "---") -> list:
         """
         Generates a multi-part Twitter thread with Hunter's persona.

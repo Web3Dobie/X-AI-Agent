@@ -364,7 +364,7 @@ STRICT RULES:
 7. Maximum 300 words
 """
             
-            token_analysis = hunter_ai.generate_analysis(token_prompt, max_tokens=500)
+            token_analysis = hunter_ai.generate_analysis(token_prompt, max_tokens=800)  # Increased for Gemini 2.5 thinking
             
             if chart_url:
                 article_sections.append(
@@ -397,7 +397,7 @@ RULES:
 - Minimal emojis
 """
                 
-                market_overview = hunter_ai.generate_analysis(overview_prompt, max_tokens=200)
+                market_overview = hunter_ai.generate_analysis(overview_prompt, max_tokens=500)  # Increased for Gemini 2.5 thinking
             else:
                 market_overview = f"Welcome to this week's technical analysis for {date_str}."
 
@@ -435,8 +435,8 @@ STRICT RULES:
 """
             
             cross_market_content = hunter_ai.generate_analysis(
-                cross_market_prompt, 
-                max_tokens=800
+                cross_market_prompt,
+                max_tokens=1100  # Increased for Gemini 2.5 thinking
             )
             
             article_sections.append(

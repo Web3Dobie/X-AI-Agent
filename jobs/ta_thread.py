@@ -187,7 +187,7 @@ def run_ta_thread_job(token: str):
 """
 
         # 4. Generate thread with AI
-        thread_parts = ai_service.generate_thread(prompt=input_data, system_instruction=task_rules, parts=4, max_tokens=2500)
+        thread_parts = ai_service.generate_thread(prompt=input_data, system_instruction=task_rules, parts=4, max_tokens=2800)  # Increased for Gemini 2.5 thinking
         if not thread_parts or len(thread_parts) < 4:
             logger.warning(f"AI returned insufficient parts for TA thread for {token}. Skipping.")
             return

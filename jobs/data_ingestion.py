@@ -163,7 +163,7 @@ def _score_and_filter_headlines(items: List[Dict], min_category: str = 'high', b
         batch = items[i:i + batch_size]
         try:
             user_prompt, processed_items = _create_batch_prompt(batch)
-            response = ai_service.generate_text(prompt=user_prompt, max_tokens=4096, system_instruction=system_instruction)
+            response = ai_service.generate_text(prompt=user_prompt, max_tokens=4400, system_instruction=system_instruction)  # Increased for Gemini 2.5 thinking
             if not response: raise ValueError("API call returned an empty response.")
             scores = _parse_batch_scores(response, len(processed_items))
 

@@ -48,7 +48,7 @@ def run_news_thread_job():
             prompt=headlines_text,
             system_instruction=task_rules,
             parts=3,
-            max_tokens=2048
+            max_tokens=2400  # Increased for Gemini 2.5 thinking
         )
 
         if not thread_parts or len(thread_parts) < 3:
