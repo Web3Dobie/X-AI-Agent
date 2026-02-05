@@ -1,15 +1,15 @@
 # services/hunter_ai_service.py
 
 from .ai_service import get_ai_service
-from google.generativeai.types import HarmCategory, HarmBlockThreshold
+from google.genai import types
 
-# Define Hunter's specific safety policy
-HUNTER_AGENT_SAFETY_SETTINGS = {
-    HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT: HarmBlockThreshold.BLOCK_ONLY_HIGH,
-    HarmCategory.HARM_CATEGORY_HARASSMENT: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-    HarmCategory.HARM_CATEGORY_HATE_SPEECH: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-    HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE,
-}
+# Define Hunter's specific safety policy (new SDK uses list of SafetySetting)
+HUNTER_AGENT_SAFETY_SETTINGS = [
+    types.SafetySetting(category='HARM_CATEGORY_DANGEROUS_CONTENT', threshold='BLOCK_ONLY_HIGH'),
+    types.SafetySetting(category='HARM_CATEGORY_HARASSMENT', threshold='BLOCK_MEDIUM_AND_ABOVE'),
+    types.SafetySetting(category='HARM_CATEGORY_HATE_SPEECH', threshold='BLOCK_MEDIUM_AND_ABOVE'),
+    types.SafetySetting(category='HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold='BLOCK_MEDIUM_AND_ABOVE'),
+]
 
 # Hunter's CORE persona
 HUNTER_CORE_PERSONA = """You are Hunter 🐾, a witty and sharp crypto expert. 

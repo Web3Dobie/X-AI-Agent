@@ -12,8 +12,8 @@ from collections import deque
 from typing import List, Dict, Any, Optional
 from enum import Enum
 
-import google.generativeai as genai
-from google.generativeai.types import HarmCategory, HarmBlockThreshold
+from google import genai
+from google.genai import types
 from openai import AzureOpenAI
 from dotenv import load_dotenv
 
@@ -155,6 +155,7 @@ class AIService:
             self.provider = AIProvider.GEMINI
 
         self.azure_client = None
+        self.gemini_client = None
         self.rate_limiter = None
 
         if self.provider == AIProvider.AZURE:
@@ -182,12 +183,13 @@ class AIService:
             api_key = os.getenv('GEMINI_HUNTER-AGENT_API_KEY') or os.getenv('GOOGLE_AI_API_KEY')
             if not api_key:
                 raise ValueError("GEMINI_HUNTER-AGENT_API_KEY not found in environment")
-            genai.configure(api_key=api_key)
-            
-            # Enable rate limiter for gemini-2.0-flash-exp (10 RPM limit)
-            # Using 8 RPM for safety buffer (20% below hard limit)
+
+            # New SDK: Create client instance instead of configure()
+            self.gemini_client = genai.Client(api_key=api_key)
+
+            # Enable rate limiter for Gemini 2.5 (using 8 RPM for safety buffer)
             self.rate_limiter = FileBasedRateLimiter(requests_per_minute=8)
-            
+
             model_name = os.getenv('GEMINI_MODEL', 'gemini-1.5-pro-latest')
             self.logger.info(
                 f"Gemini client initialized with rate limiter. "
@@ -199,14 +201,14 @@ class AIService:
 
     # ==================== PUBLIC INTERFACE (REFACTORED) ====================
 
-    def generate_text(self, prompt: str, max_tokens: int = 2048, system_instruction: str = None, safety_settings: dict = None) -> str:
+    def generate_text(self, prompt: str, max_tokens: int = 2048, system_instruction: str = None, safety_settings: list = None) -> str:
         """Generates a single block of text."""
         if self.provider == AIProvider.GEMINI:
             return self._generate_gemini_content(prompt, max_tokens, system_instruction, safety_settings)
         else:
             return self._generate_azure_text(prompt, max_tokens, system_instruction)
 
-    def generate_thread(self, prompt: str, parts: int, max_tokens: int, system_instruction: str = None, safety_settings: dict = None, delimiter: str = "---") -> List[str]:
+    def generate_thread(self, prompt: str, parts: int, max_tokens: int, system_instruction: str = None, safety_settings: list = None, delimiter: str = "---") -> List[str]:
         """Generates a multi-part thread."""
         if self.provider == AIProvider.GEMINI:
             # For Gemini, we ask for a single block of text with delimiters
@@ -219,46 +221,49 @@ class AIService:
 
     # ==================== GEMINI IMPLEMENTATION (UNIFIED) ====================
 
-    def _generate_gemini_content(self, prompt: str, max_tokens: int, system_instruction: Optional[str], safety_settings: Optional[Dict]) -> str:
+    def _generate_gemini_content(self, prompt: str, max_tokens: int, system_instruction: Optional[str], safety_settings: Optional[List]) -> str:
         """
         Unified worker method for all Gemini text generation with 429 recovery.
+        Uses the new google.genai SDK.
         """
         # Enable rate limiting to prevent quota exhaustion
         if self.rate_limiter:
             self.rate_limiter.wait_if_needed()
-        
+
         max_retries = 3
         base_delay = 10  # Start with 10 second delay
-        
+
         for attempt in range(max_retries):
             try:
                 model_name = os.getenv('GEMINI_MODEL', 'gemini-1.5-pro-latest')
-                model = genai.GenerativeModel(model_name, system_instruction=system_instruction)
-                
-                generation_config = genai.types.GenerationConfig(
+
+                # Build config with new SDK types
+                config = types.GenerateContentConfig(
+                    system_instruction=system_instruction,
                     temperature=0.7,
                     max_output_tokens=max_tokens,
                     top_p=1.0,
+                    safety_settings=safety_settings,  # Now a list of SafetySetting
                 )
 
-                response = model.generate_content(
-                    prompt,
-                    generation_config=generation_config,
-                    safety_settings=safety_settings,
-                    request_options={"timeout": 45}
+                # New SDK: Call through client.models.generate_content()
+                response = self.gemini_client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=config,
                 )
 
-                if not response.parts:
+                if not response.text:
                     finish_reason = "UNKNOWN"
                     if response.candidates:
-                        finish_reason = response.candidates[0].finish_reason.name
+                        finish_reason = getattr(response.candidates[0], 'finish_reason', 'UNKNOWN')
                     raise ValueError(f"Gemini returned no content. Finish Reason: {finish_reason}")
-                        
+
                 return response.text.strip()
-                
+
             except Exception as e:
                 error_str = str(e)
-                
+
                 # Check if it's a 429 rate limit error
                 if '429' in error_str or 'quota' in error_str.lower():
                     # Extract retry delay from error if available
@@ -269,11 +274,11 @@ class AIService:
                         match = re.search(r'seconds: (\d+)', error_str)
                         if match:
                             retry_delay = int(match.group(1))
-                    
+
                     # Record the 429 for all processes to respect
                     if self.rate_limiter:
                         self.rate_limiter.record_429_error(retry_delay)
-                    
+
                     if attempt < max_retries - 1:
                         # Exponential backoff: 10s, 20s, 40s
                         wait_time = base_delay * (2 ** attempt)
@@ -292,7 +297,7 @@ class AIService:
                     # Non-429 error, don't retry
                     self.logger.error(f"Gemini content generation failed: {e}")
                     raise
-        
+
         # Should never reach here, but just in case
         raise Exception("Max retries exceeded for Gemini API")
 
