@@ -67,7 +67,7 @@ Create a reaction thread that:
         thread_parts = hunter_ai.generate_thread(
             prompt=thread_prompt,
             parts=3,
-            max_tokens=2300,  # Increased for Gemini 2.5 thinking
+            max_tokens=3000,  # Increased for Gemini 2.5 thinking
             system_instruction=system_instruction
         )
 

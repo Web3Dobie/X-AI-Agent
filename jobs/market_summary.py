@@ -71,7 +71,7 @@ def run_market_summary_job():
 - Separate each tweet with '---'.
 """
         thread_parts = ai_service.generate_thread(
-            prompt=bullet_points, system_instruction=task_rules, parts=len(tokens_data), max_tokens=3300  # Increased for Gemini 2.5 thinking
+            prompt=bullet_points, system_instruction=task_rules, parts=len(tokens_data), max_tokens=4000  # Increased for Gemini 2.5 thinking
         )
 
         if not thread_parts or len(thread_parts) < len(tokens_data):

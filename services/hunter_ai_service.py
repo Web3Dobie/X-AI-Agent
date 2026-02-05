@@ -33,7 +33,7 @@ class HunterAIService:
         try:
             content = self.ai_service.generate_text(
                 prompt=prompt,
-                max_tokens=500,  # Increased for Gemini 2.5 thinking overhead
+                max_tokens=1000,  # High value to accommodate Gemini 2.5 thinking tokens
                 system_instruction="You are Hunter, a sharp crypto analyst dog. Be brief and clever.",
                 safety_settings=HUNTER_AGENT_SAFETY_SETTINGS
             )
@@ -41,7 +41,7 @@ class HunterAIService:
         except Exception as e:
             raise Exception(f"Error generating comment: {e}")
 
-    def generate_analysis(self, prompt: str, max_tokens: int = 2000, system_instruction: str = None) -> str:
+    def generate_analysis(self, prompt: str, max_tokens: int = 2500, system_instruction: str = None) -> str:
         """
         Generates long-form analytical content with Hunter's voice.
         Used for articles, detailed analysis, and explanations.
@@ -86,7 +86,7 @@ class HunterAIService:
         except Exception as e:
             raise Exception(f"Error generating Hunter content: {e}")
 
-    def generate_thread(self, prompt: str, parts: int = 3, max_tokens: int = 1800,
+    def generate_thread(self, prompt: str, parts: int = 3, max_tokens: int = 2300,
                        system_instruction: str = None, delimiter: str = "---") -> list:
         """
         Generates a multi-part Twitter thread with Hunter's persona.

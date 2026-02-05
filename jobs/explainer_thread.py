@@ -54,7 +54,7 @@ Your analysis must serve three audiences:
 Use emojis strategically and inject personality throughout.
 """
         
-        article_body = hunter_ai.generate_analysis(article_prompt, max_tokens=3800)  # Increased for Gemini 2.5 thinking
+        article_body = hunter_ai.generate_analysis(article_prompt, max_tokens=4500)  # Increased for Gemini 2.5 thinking
 
         if not article_body:
             logger.error("AI failed to generate article content. Skipping job.")

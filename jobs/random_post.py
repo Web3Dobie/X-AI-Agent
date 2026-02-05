@@ -44,7 +44,7 @@ def run_random_post_job():
             task_rules = "TASK: Write a standalone, engaging, Web3-native crypto tweet. End with '— Hunter 🐾'."
             content_type_log = "random_original_tweet"
 
-        text = hunter_ai.generate_content(input_text=input_text, task_rules=task_rules, max_tokens=600)  # Increased for Gemini 2.5 thinking
+        text = hunter_ai.generate_content(input_text=input_text, task_rules=task_rules, max_tokens=1000)  # Increased for Gemini 2.5 thinking
         
         if text:
             text = insert_cashtags(insert_mentions(text))
